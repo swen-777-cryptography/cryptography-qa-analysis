@@ -29,6 +29,7 @@ jobs:
           - {VERSION: "3.9", NOXSESSION: "flake"}
           - {VERSION: "3.15", NOXSESSION: "flake,rust"}
           - {VERSION: "3.15", NOXSESSION: "docs", OPENSSL: {TYPE: "openssl", VERSION: "4.0.3"}}
+          - {VERSION: "3.15", NOXSESSION: "security"}
           - {VERSION: "3.14t", NOXSESSION: "rust,tests"}
           - {VERSION: "3.15", NOXSESSION: "rust,tests"}
           - {VERSION: "3.15t", NOXSESSION: "rust,tests"}
@@ -90,11 +91,11 @@ jobs:
       # llvm-tools is only used to process Rust coverage data, which the
       # tests-nocoverage session doesn't collect.
       - run: rustup component add llvm-tools-preview
-        if: matrix.PYTHON.NOXSESSION != 'flake' && matrix.PYTHON.NOXSESSION != 'docs' && matrix.PYTHON.NOXSESSION != 'tests-nocoverage'
+        if: matrix.PYTHON.NOXSESSION != 'flake' && matrix.PYTHON.NOXSESSION != 'docs' && matrix.PYTHON.NOXSESSION != 'tests-nocoverage' && matrix.PYTHON.NOXSESSION != 'security'
       - name: Clone test vectors
         timeout-minutes: 2
         uses: ./.github/actions/fetch-vectors
-        if: matrix.PYTHON.NOXSESSION != 'flake' && matrix.PYTHON.NOXSESSION != 'docs' && matrix.PYTHON.NOXSESSION != 'rust'
+        if: matrix.PYTHON.NOXSESSION != 'flake' && matrix.PYTHON.NOXSESSION != 'docs' && matrix.PYTHON.NOXSESSION != 'rust' && matrix.PYTHON.NOXSESSION != 'security'
       - name: Build custom OpenSSL/LibreSSL
         id: openssl
         uses: ./.github/actions/build-openssl
