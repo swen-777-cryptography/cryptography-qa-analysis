@@ -75,6 +75,7 @@ dev = [
     {include-group = "docstest"},
     {include-group = "sdist"},
     {include-group = "pep8test"},
+    {include-group = "security"},
 ]
 nox = ["nox[uv] >=2024.04.15"]
 test = [
@@ -104,6 +105,10 @@ pep8test = [
     "mypy >=1.14",
     "check-sdist",
     "click >=8.0.1",
+]
+security = [
+    "bandit >=1.7.0",
+    "pip-audit >=2.7.0",
 ]
 
 [tool.maturin]
@@ -139,6 +144,7 @@ exclude = [
     ".readthedocs.yml",
     "ci-constraints-requirements.txt",
     "mypy.ini",
+    ".bandit",
 ]
 
 [tool.pytest.ini_options]
@@ -207,4 +213,8 @@ git-only = [
     ".gitignore",
     "AGENTS.md",
     "CLAUDE.md",
+    ".bandit",
 ]
+
+[tool.bandit]
+exclude_dirs = ["*/.nox/*", "*/.venv/*", "*/venv/*"]

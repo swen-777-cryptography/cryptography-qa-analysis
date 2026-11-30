@@ -236,6 +236,21 @@ def flake(session: nox.Session) -> None:
 
 
 @nox.session
+@nox.session(name="security-audit")
+@nox.session(name="audit")
+def security(session: nox.Session) -> None:
+    pyproject_data = load_pyproject_toml()
+    install(
+        session,
+        *nox.project.dependency_groups(pyproject_data, "security"),
+    )
+    try:
+        session.run("bandit", "-r", ".", "-f", "screen")
+    finally:
+        session.run("pip-audit")
+
+
+@nox.session
 @nox.session(name="rust-noclippy")
 def rust(session: nox.Session) -> None:
     prof_location = (
