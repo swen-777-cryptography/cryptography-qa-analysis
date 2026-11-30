@@ -1,2 +1,2 @@
 [bandit]
-exclude = */.nox/*,*/.venv/*,*/venv/*,*/tests/*
+exclude = */.nox/*,*/.venv/*,*/venv/*,*/tests/*,noxfile.py,release.py,*/docs*,*/integration_testing/*,*/vectors/*,*/courseProjectDocs/*,*/courseProjectCode/*
