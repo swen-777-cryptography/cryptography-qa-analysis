@@ -1,2 +1,2 @@
 [bandit]
-targets = src/
+exclude = */.nox/*,*/.venv/*,*/venv/*,*/tests/*
