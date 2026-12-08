@@ -217,4 +217,4 @@ int ecdsa_p256_verify_c(
     size_t signature_len
 );
 
-#endif
+#endif // C_TASKS_H

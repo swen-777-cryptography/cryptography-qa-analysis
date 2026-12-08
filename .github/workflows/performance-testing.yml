@@ -1,0 +1,57 @@
+name: Performance Testing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  # See RUST_LOG in ci.yml
+  RUST_LOG: uv=debug,uv_client::cached_client=warn,uv_client::registry_client=error,uv_resolver::resolver=warn
+
+jobs:
+  performance-testing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          persist-credentials: false
+
+      - name: Setup python
+        id: setup-python
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version-file: ci-constraints-requirements.txt
+          python-version: "3.14"
+          activate-environment: true
+          cache-dependency-glob: ci-constraints-requirements.txt
+        timeout-minutes: 3
+
+      - name: Cache rust
+        uses: ./.github/actions/cache
+        timeout-minutes: 2
+        with:
+          key: "${{ steps.setup-python.outputs.python-runtime-id }}-perf-release-0"
+
+      - name: Build and install cryptography (release)
+        run: uv pip install -v -c ci-constraints-requirements.txt .
+
+      - name: Run performance benchmarks
+        run: |
+          rm -f performance_testing/libcrypto_bench.so
+          python performance_testing/run_benchmarks.py
+
+      - name: Upload performance results CSV
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance-results-csv
+          path: performance_testing/results_summary.csv
+          if-no-files-found: error

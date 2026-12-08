@@ -3,7 +3,7 @@
 Compiles `c_tasks.c` + `c_bench.c` into a shared library (`libcrypto_bench.so`),
 calls the C timing functions directly via `ctypes` (all timing loops still run
 entirely inside C using `clock_gettime(CLOCK_MONOTONIC)`), runs the matching
-Python tasks from `python_tasks.py`, and writes `results.md` + `results_summary.csv`.
+Python tasks from `python_tasks.py`, and writes `results_summary.csv`.
 """
 
 from __future__ import annotations
@@ -11,7 +11,6 @@ from __future__ import annotations
 import csv
 import ctypes
 import gc
-import platform
 import statistics
 import subprocess
 import time
@@ -19,10 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-import cryptography
-from cryptography.hazmat.backends import openssl as openssl_backend
-
-from python_tasks import (
+from py_tasks import (
     PkiFixture,
     aes128gcm_task,
     cobblestone_task,
@@ -32,9 +28,13 @@ from python_tasks import (
     x509_parse_verify_task,
 )
 
-HERE = Path(__file__).resolve().parent
-C_FILES = [HERE / "c_tasks.c", HERE / "c_bench.c", HERE / "c_tasks.h"]
-C_SHARED_LIB = HERE / "libcrypto_bench.so"
+CURRENT_DIR = Path(__file__).resolve().parent
+C_FILES = [
+    CURRENT_DIR / "c_tasks.c",
+    CURRENT_DIR / "c_bench.c",
+    CURRENT_DIR / "c_tasks.h",
+]
+C_SHARED_LIB = CURRENT_DIR / "libcrypto_bench.so"
 
 
 @dataclass(frozen=True)
@@ -74,8 +74,8 @@ def load_c_library() -> ctypes.CDLL:
                 "-Wall",
                 "-Wextra",
                 "-Werror",
-                str(HERE / "c_tasks.c"),
-                str(HERE / "c_bench.c"),
+                str(CURRENT_DIR / "c_tasks.c"),
+                str(CURRENT_DIR / "c_bench.c"),
                 "-lcrypto",
                 "-o",
                 str(C_SHARED_LIB),
@@ -89,7 +89,13 @@ def load_c_library() -> ctypes.CDLL:
 
     for fn_name in ("bench_fernet", "bench_cobblestone", "bench_aes128gcm"):
         fn = getattr(lib, fn_name)
-        fn.argtypes = [ctypes.c_int, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, u64_ptr]
+        fn.argtypes = [
+            ctypes.c_int,
+            ctypes.c_size_t,
+            ctypes.c_int,
+            ctypes.c_int,
+            u64_ptr,
+        ]
         fn.restype = ctypes.c_int
 
     lib.bench_x509_parse_verify.argtypes = [
@@ -158,17 +164,25 @@ def as_u8_buffer(data: bytes) -> tuple[ctypes.Array[ctypes.c_uint8], int]:
     return buf, len(data)
 
 
-def invoke_c_x509(lib: ctypes.CDLL, pki: PkiFixture, warmup: int, iters: int) -> list[int]:
+def invoke_c_x509(
+    lib: ctypes.CDLL, pki: PkiFixture, warmup: int, iters: int
+) -> list[int]:
     ca_buf, ca_len = as_u8_buffer(pki.ca_pem)
     leaf_buf, leaf_len = as_u8_buffer(pki.leaf_pem)
     samples_buf = (ctypes.c_uint64 * iters)()
-    rc = lib.bench_x509_parse_verify(ca_buf, ca_len, leaf_buf, leaf_len, warmup, iters, samples_buf)
+    rc = lib.bench_x509_parse_verify(
+        ca_buf, ca_len, leaf_buf, leaf_len, warmup, iters, samples_buf
+    )
     if rc != 0:
-        raise RuntimeError(f"C benchmark bench_x509_parse_verify failed with status {rc}")
+        raise RuntimeError(
+            f"C benchmark bench_x509_parse_verify failed with status {rc}"
+        )
     return list(samples_buf)
 
 
-def invoke_c_ecdsa(lib: ctypes.CDLL, sign_mode: int, pki: PkiFixture, warmup: int, iters: int) -> list[int]:
+def invoke_c_ecdsa(
+    lib: ctypes.CDLL, sign_mode: int, pki: PkiFixture, warmup: int, iters: int
+) -> list[int]:
     key_buf, key_len = as_u8_buffer(pki.key_pem)
     samples_buf = (ctypes.c_uint64 * iters)()
     rc = lib.bench_ecdsa_p256(sign_mode, key_buf, key_len, warmup, iters, samples_buf)
@@ -203,113 +217,146 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
     """Return the full ordered suite of benchmark cases."""
     return [
         BenchmarkCase(
-            "fernet_encrypt_256B", 256, 200, 5000,
-            lambda _pki: fernet_task(True, 256),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_fernet", 1, 256, w, n),
+            "fernet_encrypt_256B",
+            256,
+            200,
+            5000,
+            lambda _: fernet_task(True, 256),
+            lambda lib, _, w, n: invoke_c_size_bench(lib, "bench_fernet", 1, 256, w, n),
         ),
         BenchmarkCase(
-            "fernet_decrypt_256B", 256, 200, 5000,
-            lambda _pki: fernet_task(False, 256),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_fernet", 0, 256, w, n),
+            "fernet_decrypt_256B",
+            256,
+            200,
+            5000,
+            lambda _: fernet_task(False, 256),
+            lambda lib, _, w, n: invoke_c_size_bench(lib, "bench_fernet", 0, 256, w, n),
         ),
         BenchmarkCase(
-            "fernet_encrypt_64KiB", 65536, 100, 2000,
-            lambda _pki: fernet_task(True, 65536),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_fernet", 1, 65536, w, n),
+            "fernet_encrypt_64KiB",
+            65536,
+            100,
+            2000,
+            lambda _: fernet_task(True, 65536),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_fernet", 1, 65536, w, n
+            ),
         ),
         BenchmarkCase(
-            "fernet_decrypt_64KiB", 65536, 100, 2000,
-            lambda _pki: fernet_task(False, 65536),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_fernet", 0, 65536, w, n),
+            "fernet_decrypt_64KiB",
+            65536,
+            100,
+            2000,
+            lambda _: fernet_task(False, 65536),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_fernet", 0, 65536, w, n
+            ),
         ),
         BenchmarkCase(
-            "cobblestone_encrypt_221B", 221, 200, 3000,
-            lambda _pki: cobblestone_task(True, 221),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_cobblestone", 1, 221, w, n),
+            "cobblestone_encrypt_221B",
+            221,
+            200,
+            3000,
+            lambda _: cobblestone_task(True, 221),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_cobblestone", 1, 221, w, n
+            ),
         ),
         BenchmarkCase(
-            "cobblestone_decrypt_221B", 221, 200, 3000,
-            lambda _pki: cobblestone_task(False, 221),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_cobblestone", 0, 221, w, n),
+            "cobblestone_decrypt_221B",
+            221,
+            200,
+            3000,
+            lambda _: cobblestone_task(False, 221),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_cobblestone", 0, 221, w, n
+            ),
         ),
         BenchmarkCase(
-            "cobblestone_encrypt_91KB", 91346, 50, 1000,
-            lambda _pki: cobblestone_task(True, 91346),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_cobblestone", 1, 91346, w, n),
+            "cobblestone_encrypt_91KB",
+            91346,
+            50,
+            1000,
+            lambda _: cobblestone_task(True, 91346),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_cobblestone", 1, 91346, w, n
+            ),
         ),
         BenchmarkCase(
-            "cobblestone_decrypt_91KB", 91346, 50, 1000,
-            lambda _pki: cobblestone_task(False, 91346),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_cobblestone", 0, 91346, w, n),
+            "cobblestone_decrypt_91KB",
+            91346,
+            50,
+            1000,
+            lambda _: cobblestone_task(False, 91346),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_cobblestone", 0, 91346, w, n
+            ),
         ),
         BenchmarkCase(
-            "aes128gcm_encrypt_256B", 256, 200, 5000,
-            lambda _pki: aes128gcm_task(True, 256),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_aes128gcm", 1, 256, w, n),
+            "aes128gcm_encrypt_256B",
+            256,
+            200,
+            5000,
+            lambda _: aes128gcm_task(True, 256),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_aes128gcm", 1, 256, w, n
+            ),
         ),
         BenchmarkCase(
-            "aes128gcm_decrypt_256B", 256, 200, 5000,
-            lambda _pki: aes128gcm_task(False, 256),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_aes128gcm", 0, 256, w, n),
+            "aes128gcm_decrypt_256B",
+            256,
+            200,
+            5000,
+            lambda _: aes128gcm_task(False, 256),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_aes128gcm", 0, 256, w, n
+            ),
         ),
         BenchmarkCase(
-            "aes128gcm_encrypt_64KiB", 65536, 100, 2000,
-            lambda _pki: aes128gcm_task(True, 65536),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_aes128gcm", 1, 65536, w, n),
+            "aes128gcm_encrypt_64KiB",
+            65536,
+            100,
+            2000,
+            lambda _: aes128gcm_task(True, 65536),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_aes128gcm", 1, 65536, w, n
+            ),
         ),
         BenchmarkCase(
-            "aes128gcm_decrypt_64KiB", 65536, 100, 2000,
-            lambda _pki: aes128gcm_task(False, 65536),
-            lambda lib, _pki, w, n: invoke_c_size_bench(lib, "bench_aes128gcm", 0, 65536, w, n),
+            "aes128gcm_decrypt_64KiB",
+            65536,
+            100,
+            2000,
+            lambda _: aes128gcm_task(False, 65536),
+            lambda lib, _, w, n: invoke_c_size_bench(
+                lib, "bench_aes128gcm", 0, 65536, w, n
+            ),
         ),
         BenchmarkCase(
-            "x509_parse_verify", None, 100, 2000,
+            "x509_parse_verify",
+            None,
+            100,
+            2000,
             x509_parse_verify_task,
             invoke_c_x509,
         ),
         BenchmarkCase(
-            "ecdsa_p256_sign", None, 100, 2000,
+            "ecdsa_p256_sign",
+            None,
+            100,
+            2000,
             lambda pki: ecdsa_p256_task(True, pki),
             lambda lib, pki, w, n: invoke_c_ecdsa(lib, 1, pki, w, n),
         ),
         BenchmarkCase(
-            "ecdsa_p256_verify", None, 100, 2000,
+            "ecdsa_p256_verify",
+            None,
+            100,
+            2000,
             lambda pki: ecdsa_p256_task(False, pki),
             lambda lib, pki, w, n: invoke_c_ecdsa(lib, 0, pki, w, n),
         ),
     ]
-
-
-def write_reports(rows: list[dict[str, str]]) -> None:
-    """Write `results_summary.csv` and `results.md` from collected benchmark rows."""
-    csv_path = HERE / "results_summary.csv"
-    with csv_path.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        writer.writeheader()
-        writer.writerows(rows)
-
-    md_lines = [
-        "# Performance Test Results: `pyca/cryptography` vs. Bare C `libcrypto`",
-        "",
-        "## Environment",
-        "",
-        f"- **Python:** {platform.python_version()}",
-        f"- **cryptography:** {cryptography.__version__}",
-        f"- **OpenSSL (shared by Python & C):** {openssl_backend.backend.openssl_version_text()}",
-        f"- **Platform:** {platform.system()} {platform.release()} ({platform.machine()})",
-        "",
-        "## Summary Table (median latency in microseconds, higher MB/s is faster)",
-        "",
-        "| Benchmark | Iters | Py Median (µs) | Py p95 (µs) | Py MB/s | C Median (µs) | C p95 (µs) | C MB/s | Delta (µs) | Py / C Ratio |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
-    ]
-    for row in rows:
-        md_lines.append(
-            f"| `{row['benchmark']}` | {row['iters']} | {row['py_median_us']} | {row['py_p95_us']} | {row['py_mb_s']} | "
-            f"{row['c_median_us']} | {row['c_p95_us']} | {row['c_mb_s']} | {row['overhead_us']} | {row['ratio_py_over_c']} |"
-        )
-    md_lines.append("")
-    (HERE / "results.md").write_text("\n".join(md_lines))
 
 
 def main() -> None:
@@ -322,7 +369,11 @@ def main() -> None:
         py_stats = summarize_ns(time_python(py_task, case.warmup, case.iters))
         c_stats = summarize_ns(case.run_c_task(c_lib, pki, case.warmup, case.iters))
 
-        ratio = py_stats.median_us / c_stats.median_us if c_stats.median_us > 0 else float("inf")
+        ratio = (
+            py_stats.median_us / c_stats.median_us
+            if c_stats.median_us > 0
+            else float("inf")
+        )
         delta_us = py_stats.median_us - c_stats.median_us
         rows.append(
             {
@@ -348,7 +399,11 @@ def main() -> None:
             f"c={c_stats.median_us:8.3f} us | delta={delta_us:+8.3f} us ({ratio:.2f}x)"
         )
 
-    write_reports(rows)
+    csv_path = CURRENT_DIR / "results_summary.csv"
+    with csv_path.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 if __name__ == "__main__":
