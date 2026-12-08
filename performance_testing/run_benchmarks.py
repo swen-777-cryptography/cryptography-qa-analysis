@@ -236,7 +236,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "fernet_encrypt_64KiB",
             65536,
             100,
-            2000,
+            5000,
             lambda _: fernet_task(True, 65536),
             lambda lib, _, w, n: invoke_c_size_bench(
                 lib, "bench_fernet", 1, 65536, w, n
@@ -246,7 +246,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "fernet_decrypt_64KiB",
             65536,
             100,
-            2000,
+            5000,
             lambda _: fernet_task(False, 65536),
             lambda lib, _, w, n: invoke_c_size_bench(
                 lib, "bench_fernet", 0, 65536, w, n
@@ -256,7 +256,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "cobblestone_encrypt_221B",
             221,
             200,
-            3000,
+            5000,
             lambda _: cobblestone_task(True, 221),
             lambda lib, _, w, n: invoke_c_size_bench(
                 lib, "bench_cobblestone", 1, 221, w, n
@@ -266,7 +266,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "cobblestone_decrypt_221B",
             221,
             200,
-            3000,
+            5000,
             lambda _: cobblestone_task(False, 221),
             lambda lib, _, w, n: invoke_c_size_bench(
                 lib, "bench_cobblestone", 0, 221, w, n
@@ -276,7 +276,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "cobblestone_encrypt_91KB",
             91346,
             50,
-            1000,
+            5000,
             lambda _: cobblestone_task(True, 91346),
             lambda lib, _, w, n: invoke_c_size_bench(
                 lib, "bench_cobblestone", 1, 91346, w, n
@@ -286,7 +286,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "cobblestone_decrypt_91KB",
             91346,
             50,
-            1000,
+            5000,
             lambda _: cobblestone_task(False, 91346),
             lambda lib, _, w, n: invoke_c_size_bench(
                 lib, "bench_cobblestone", 0, 91346, w, n
@@ -316,7 +316,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "aes128gcm_encrypt_64KiB",
             65536,
             100,
-            2000,
+            5000,
             lambda _: aes128gcm_task(True, 65536),
             lambda lib, _, w, n: invoke_c_size_bench(
                 lib, "bench_aes128gcm", 1, 65536, w, n
@@ -326,7 +326,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "aes128gcm_decrypt_64KiB",
             65536,
             100,
-            2000,
+            5000,
             lambda _: aes128gcm_task(False, 65536),
             lambda lib, _, w, n: invoke_c_size_bench(
                 lib, "bench_aes128gcm", 0, 65536, w, n
@@ -336,7 +336,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "x509_parse_verify",
             None,
             100,
-            2000,
+            5000,
             x509_parse_verify_task,
             invoke_c_x509,
         ),
@@ -344,7 +344,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "ecdsa_p256_sign",
             None,
             100,
-            2000,
+            5000,
             lambda pki: ecdsa_p256_task(True, pki),
             lambda lib, pki, w, n: invoke_c_ecdsa(lib, 1, pki, w, n),
         ),
@@ -352,7 +352,7 @@ def build_benchmark_cases() -> list[BenchmarkCase]:
             "ecdsa_p256_verify",
             None,
             100,
-            2000,
+            5000,
             lambda pki: ecdsa_p256_task(False, pki),
             lambda lib, pki, w, n: invoke_c_ecdsa(lib, 0, pki, w, n),
         ),
